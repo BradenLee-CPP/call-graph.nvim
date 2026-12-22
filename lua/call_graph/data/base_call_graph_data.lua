@@ -30,6 +30,8 @@ end
 function BaseCallGraphData:make_node_key(uri, line, func_name)
   local file_path = vim.uri_to_fname(uri)
   local file_name = vim.fn.fnamemodify(file_path, ":t")
+
+  -- Unique internal identifier
   return string.format("%s/%s:%d", func_name, file_name, line + 1)
 end
 
@@ -56,15 +58,68 @@ function BaseCallGraphData:make_graph_node(node_text, attr)
   return GraphNode:new(node_text, func_node)
 end
 
+function BaseCallGraphData:format_node_labels(nodes)
+  local files = {}
+  local node_data = {}
+
+  -- Collect source files and original labels.
+  for _, node in ipairs(nodes) do
+    local attr = node.usr_data and node.usr_data.attr
+    local pos = attr and attr.pos_params
+
+    if pos and pos.textDocument and pos.textDocument.uri then
+      local uri = pos.textDocument.uri
+      local file_path = vim.uri_to_fname(uri)
+      local file_name = vim.fn.fnamemodify(file_path, ":t")
+
+      files[uri] = true
+
+      node_data[node] = {
+        file_name = file_name,
+      }
+    end
+  end
+
+  local multiple_files = vim.tbl_count(files) > 1
+
+  -- Format displayed labels without changing internal keys.
+  for node, data in pairs(node_data) do
+    local original = node.original_text or node.text
+
+    local func_name = original:match("^(.-)/[^/]+:%d+$")
+
+    if func_name then
+      if multiple_files then
+        node.text = func_name .. "/" .. data.file_name
+      else
+        node.text = func_name
+      end
+    end
+  end
+end
+
 function BaseCallGraphData:gen_call_graph_done()
   self._pending_request = self._pending_request - 1
+
   if self._pending_request == 0 then
     if self.gen_graph_done_cb then
-      -- 传递nodes和edges给回调函数
+      -- Convert the keyed node dictionary into an array.
       local nodes_list = {}
+
       for _, node in pairs(self.nodes) do
         table.insert(nodes_list, node)
       end
+
+      -- Include root node when formatting labels.
+      local all_nodes = { self.root_node }
+
+      for _, node in ipairs(nodes_list) do
+        if node ~= self.root_node then
+          table.insert(all_nodes, node)
+        end
+      end
+
+      self:format_node_labels(all_nodes)
       self.gen_graph_done_cb(self.root_node, nodes_list, self.edges)
     end
   end

@@ -88,7 +88,7 @@ function IncomingCallGraphData:call_handler(err, result, _, my_ctx)
       if self:is_gnode_exist(node_text) then
         node = self.nodes[node_text]
       else
-        node = self:make_graph_node(node_text, {
+          node = self:make_graph_node(node_text, {
           pos_params = { -- node itself
             textDocument = {
               uri = from_uri,

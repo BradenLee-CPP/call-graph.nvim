@@ -113,31 +113,30 @@ local function get_ref_func_symbol_by_lsp(uri, range, callback)
 end
 
 local function get_ref_func_symbol_by_ts(uri, range)
-  local parser_configs = require("nvim-treesitter.parsers").get_parser_configs()
-  local parsers = require("nvim-treesitter.parsers")
 
-  -- 将 file:// 协议的 URI 转换为本地文件路径
-  local file_path = vim.uri_to_fname(uri) -- 使用 vim.uri_to_fname
+    local file_path = vim.uri_to_fname(uri)
 
-  -- 获取文件的语言类型，这里简单根据文件扩展名判断
-  local lang = "cpp"
+    -- C++ language parser
+    local lang = "cpp"
 
-  if not parser_configs[lang] then
-    log.warn("Unsupported language: " .. lang, "uri", uri)
-    return nil
-  end
+    -- Get the buffer
+    local bufnr = vim.uri_to_bufnr(uri)
+    vim.fn.bufload(bufnr)
 
-  -- 解析文件内容
-  local bufnr = vim.uri_to_bufnr(uri)
-  local ok, parser = pcall(parsers.get_parser, bufnr, lang)
+    -- Use Neovim's native Treesitter API
+    local ok, parser = pcall(
+        vim.treesitter.get_parser,
+        bufnr,
+        lang
+    )
 
-  if not ok then
-    log.warn("Failed to get parser for file: " .. file_path, "uri", uri)
-    return nil
-  end
+    if not ok or not parser then
+        log.warn("Failed to get parser for file: " .. file_path, "uri", uri)
+        return nil
+    end
 
-  local tree = parser:parse()[1]
-  local root = tree:root()
+    local tree = parser:parse()[1]
+    local root = tree:root()
 
   -- 遍历语法树，查找函数定义节点
   local query = vim.treesitter.query.parse(
@@ -293,7 +292,7 @@ function ReferenceCallGraphData:call_handler(err, result, _, my_ctx)
       if self:is_gnode_exist(node_text) then
         node = self.nodes[node_text]
       else
-        node = self:make_graph_node(node_text, {
+          node = self:make_graph_node(node_text, {
           pos_params = {
             textDocument = {
               uri = uri,

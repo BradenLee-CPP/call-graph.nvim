@@ -10,6 +10,7 @@ function GraphNode:new(node_text, usr_data)
   local n = {
     nodeid = self.nodeid,
     text = node_text,
+    original_text = node_text,
     incoming_edges = {}, ---@type table<Edge>
     outcoming_edges = {}, ---@type table<Edge>
     level = 1,
